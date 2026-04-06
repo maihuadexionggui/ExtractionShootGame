@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include "CoinPickup.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "ChestActor.generated.h"
+
 
 class USphereComponent;
 class UBoxComponent;
@@ -33,6 +35,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere)
     UBoxComponent* BlockCollision;
+
+    UPROPERTY(EditAnywhere)
+    TSubclassOf<ACoinPickup> CoinClass;
 
     // ===== ¶¯»­ =====
     UPROPERTY(EditAnywhere, Category = "Chest")

@@ -6,6 +6,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "CoinGameMode.h"
 
 // Sets default values
 AChestActor::AChestActor()
@@ -111,13 +113,16 @@ void AChestActor::FinishOpen()
     bOpened = true;
 
     // ===== 播放动画 =====
-    if (OpenAnimation)
-    {
-        ChestMesh->PlayAnimation(OpenAnimation, false);
-    }
+    ChestMesh->PlayAnimation(OpenAnimation, false);
+
+    // 延迟后停住
+    FTimerHandle Timer;
+    GetWorld()->GetTimerManager().SetTimer(Timer, [this]()
+        {
+            ChestMesh->SetPlayRate(0.f); // 停住
+        }, 0.95f, false); // 时间≈动画长度
 
     // ===== 随机金币 =====
-    int32 Reward = FMath::RandRange(10, 50);
 
     // 如果你有 CoinSubsystem（推荐）
     /*
@@ -127,12 +132,40 @@ void AChestActor::FinishOpen()
     }
     */
 
-    //int32 Reward = FMath::RandRange(10, 50);
+    int32 Reward = FMath::RandRange(10, 50);
 
-    //if (UCoinSubsystem* CoinSys = UCoinSubsystem::Get(this))
-    //{
-    //    CoinSys->AddCoin(Reward);
-    //}
+    FVector SpawnLocation = GetActorLocation();
+
+    for (int i = 0; i < 5; i++)
+    {
+        FVector RandomOffset = FVector(
+            FMath::RandRange(-50, 50),
+            FMath::RandRange(-50, 50),
+            FMath::RandRange(50, 100)
+        );
+
+        ACoinPickup* Coin = GetWorld()->SpawnActor<ACoinPickup>(
+            CoinClass,
+            SpawnLocation + RandomOffset,
+            FRotator::ZeroRotator
+        );
+
+        if (Coin)
+        {
+            AActor* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+            if (Player)
+            {
+                Coin->Init(Player->GetActorLocation());
+            }
+        }
+    }
+
+    ACoinGameMode* GM = Cast<ACoinGameMode>(UGameplayStatics::GetGameMode(this));
+
+    if (GM)
+    {
+        GM->AddCoin(Reward);
+    }
 
     // 没做金币系统，先用打印代替
     UE_LOG(LogTemp, Warning, TEXT("Chest Reward: %d Coins"), Reward);
