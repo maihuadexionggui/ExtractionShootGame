@@ -14,11 +14,10 @@ AChestActor::AChestActor()
 {
     PrimaryActorTick.bCanEverTick = false;
 
-    // ===== Mesh =====
     ChestMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("ChestMesh"));
     RootComponent = ChestMesh;
 
-    // ===== 触发器 =====
+    // 触发器
     TriggerSphere = CreateDefaultSubobject<USphereComponent>(TEXT("TriggerSphere"));
     TriggerSphere->SetupAttachment(RootComponent);
     TriggerSphere->SetSphereRadius(200.f);
@@ -167,6 +166,5 @@ void AChestActor::FinishOpen()
         GM->AddCoin(Reward);
     }
 
-    // 没做金币系统，先用打印代替
     UE_LOG(LogTemp, Warning, TEXT("Chest Reward: %d Coins"), Reward);
 }

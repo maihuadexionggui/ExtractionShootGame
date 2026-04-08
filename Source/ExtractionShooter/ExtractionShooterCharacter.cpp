@@ -13,6 +13,14 @@
 #include "ExtractionShooter.h"
 #include "DrawDebugHelpers.h"
 #include "EnemyCharacter.h"
+#include "Animation/AnimInstance.h"
+#include "Engine/HitResult.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h" 
+#include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
+#include "EBullet.h"
+#include "Components/SkeletalMeshComponent.h" 
 
 AExtractionShooterCharacter::AExtractionShooterCharacter()
 {
@@ -37,19 +45,27 @@ AExtractionShooterCharacter::AExtractionShooterCharacter()
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.f;
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 
-	// Create a camera boom (pulls in towards the player if there is a collision)
+	// Camera Boom
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 400.0f;
-	CameraBoom->bUsePawnControlRotation = true;
 
-	// Create a follow camera
+	CameraBoom->TargetArmLength = 800.0f;
+	CameraBoom->SetRelativeRotation(FRotator(-60.f, 0.f, 0.f));
+
+	CameraBoom->bUsePawnControlRotation = false;
+	CameraBoom->bDoCollisionTest = false;
+
+
+	// Camera
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 
-	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
-	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
+
+	// Character Movement（关键修改）
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+
+	
 }
 
 void AExtractionShooterCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -68,7 +84,15 @@ void AExtractionShooterCharacter::SetupPlayerInputComponent(UInputComponent* Pla
 		// Looking
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AExtractionShooterCharacter::Look);
 
+		// 攻击测试
 		EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &AExtractionShooterCharacter::Attack);
+
+		// 瞄准
+		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Started, this, &AExtractionShooterCharacter::StartAim);
+		EnhancedInputComponent->BindAction(AimAction, ETriggerEvent::Completed, this, &AExtractionShooterCharacter::StopAim);
+
+		// 射击
+		EnhancedInputComponent->BindAction(FireAction, ETriggerEvent::Started, this, &AExtractionShooterCharacter::Fire);
 	}
 	else
 	{
@@ -100,7 +124,7 @@ void AExtractionShooterCharacter::DoMove(float Right, float Forward)
 	{
 		// find out which way is forward
 		const FRotator Rotation = GetController()->GetControlRotation();
-		const FRotator YawRotation(0, Rotation.Yaw, 0);
+		const FRotator YawRotation(0, 45.f, 0); // 或 0 / 90 取决于你的地图
 
 		// get forward vector
 		const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
@@ -136,6 +160,50 @@ void AExtractionShooterCharacter::DoJumpEnd()
 	StopJumping();
 }
 
+void  AExtractionShooterCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC)
+	{
+		PC->bShowMouseCursor = true;          // 显示鼠标
+		PC->bEnableClickEvents = true;
+		PC->bEnableMouseOverEvents = true;
+
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+
+		PC->SetInputMode(InputMode);
+	}
+
+	GunMesh = Cast<USkeletalMeshComponent>(GetDefaultSubobjectByName(TEXT("Rifle")));
+
+}
+
+void AExtractionShooterCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (bIsAiming)
+	{
+		RotateToMouse(DeltaTime);
+	}
+
+	if (bIsAiming)
+	{
+		GetCharacterMovement()->MaxWalkSpeed = 300.f;
+	}
+	else
+	{
+		GetCharacterMovement()->MaxWalkSpeed = 500.f;
+	}
+
+}
+
+/******************************************************************************************************/
+
 void AExtractionShooterCharacter::Attack(const FInputActionValue& Value)
 {
 	FVector Start = GetActorLocation();
@@ -161,20 +229,163 @@ void AExtractionShooterCharacter::Attack(const FInputActionValue& Value)
 
 	if (bHit)
 	{
-		AActor* HitActor = Hit.GetActor();
-
-		if (HitActor)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Hit: %s"), *HitActor->GetName());
-
-			AEnemyCharacter* Enemy = Cast<AEnemyCharacter>(HitActor);
-
-			if (Enemy)
-			{
-				Enemy->TakeDamage(20);
-			}
-		}
+		HandleHit(Hit);
 	}
 
 	DrawDebugSphere(GetWorld(), End, Radius, 12, FColor::Red, false, 1.0f);
+}
+
+
+
+void AExtractionShooterCharacter::StartAim(const FInputActionValue& Value)
+{
+	bIsAiming = true;
+}
+
+void AExtractionShooterCharacter::StopAim(const FInputActionValue& Value)
+{
+	bIsAiming = false;
+}
+
+void AExtractionShooterCharacter::Fire(const FInputActionValue& Value)
+{
+	if (!bIsAiming) return;
+
+	FHitResult AimHit;
+	if (!GetAimHit(AimHit)) return;
+
+	if (UAnimInstance* AnimInst = GetMesh()->GetAnimInstance())
+	{
+		if (FireMontage && !AnimInst->Montage_IsPlaying(FireMontage))
+		{
+			AnimInst->Montage_Play(FireMontage, 1.1f);
+		}
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("fire1"));
+
+	if (!GunMesh) return;
+
+	UE_LOG(LogTemp, Warning, TEXT("fire2"));
+
+	FVector MuzzleLoc = GunMesh->GetSocketLocation(MuzzleSocketName);
+
+	//目标点（来自摄像机）
+	FVector AimPoint = AimHit.Location;
+
+	//从枪口打过去
+	FVector ShootDir = (AimPoint - MuzzleLoc).GetSafeNormal();
+	FVector TraceEnd = MuzzleLoc + ShootDir * 10000.0f;
+
+	//命中检测
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	bool bHit = GetWorld()->LineTraceSingleByChannel(
+		Hit,
+		MuzzleLoc,
+		TraceEnd,
+		ECC_Visibility,
+		Params
+	);
+
+	FVector EndPoint = bHit ? Hit.Location : TraceEnd;
+
+	//枪口火焰
+	if (MuzzleFlashNiagara)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAttached(
+			MuzzleFlashNiagara,
+			GunMesh,
+			MuzzleSocketName,
+			FVector::ZeroVector,
+			FRotator::ZeroRotator,
+			EAttachLocation::SnapToTarget,
+			true
+		);
+	}
+
+	//击中特效
+	if (bHit)
+	{
+		if (HitEffectNiagara)
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+				GetWorld(),
+				HitEffectNiagara,
+				Hit.Location,
+				Hit.Normal.Rotation()
+			);
+		}
+
+
+		HandleHit(Hit);
+	}
+
+	// Debug
+	DrawDebugLine(GetWorld(), MuzzleLoc, EndPoint, FColor::Orange, false, 1.0f, 0, 1.5f);
+}
+
+void AExtractionShooterCharacter::RotateToMouse(float DeltaTime)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) return;
+
+	FVector WorldLocation, WorldDirection;
+	PC->DeprojectMousePositionToWorld(WorldLocation, WorldDirection);
+
+	FHitResult Hit;
+	FVector Start = WorldLocation;
+	FVector End = Start + WorldDirection * 10000.f;
+
+	GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility);
+
+	if (Hit.bBlockingHit)
+	{
+		FVector Direction = Hit.Location - GetActorLocation();
+		Direction.Z = 0;
+
+		FRotator TargetRot = Direction.Rotation();
+
+		// 平滑旋转
+		FRotator NewRot = FMath::RInterpTo(GetActorRotation(), TargetRot, DeltaTime, 15.f);
+		SetActorRotation(NewRot);
+	}
+}
+
+bool AExtractionShooterCharacter::GetAimHit(FHitResult& OutHit)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) return false;
+
+	FVector WorldLocation, WorldDirection;
+	PC->DeprojectMousePositionToWorld(WorldLocation, WorldDirection);
+
+	FVector Start = WorldLocation;
+	FVector End = Start + WorldDirection * 10000.f;
+
+	return GetWorld()->LineTraceSingleByChannel(
+		OutHit,
+		Start,
+		End,
+		ECC_Visibility
+	);
+}
+
+void AExtractionShooterCharacter::HandleHit(const FHitResult& Hit)
+{
+	AActor* HitActor = Hit.GetActor();
+
+	if (HitActor)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Hit: %s"), *HitActor->GetName());
+
+		AEnemyCharacter* Enemy = Cast<AEnemyCharacter>(HitActor);
+
+		if (Enemy)
+		{
+			Enemy->TakeDamage(20);
+		}
+	}
 }

@@ -6,6 +6,10 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
+#include "Engine/HitResult.h"
+#include "NiagaraFunctionLibrary.h"   // 核心：Niagara C++ 函数库
+#include "NiagaraSystem.h"           // Niagara 系统资产
+#include "Components/SkeletalMeshComponent.h" 
 #include "ExtractionShooterCharacter.generated.h"
 
 class USpringArmComponent;
@@ -60,6 +64,9 @@ protected:
 	/** Initialize input action bindings */
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
 protected:
 
 	/** Called for movement input */
@@ -86,11 +93,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoJumpEnd();
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
-	UInputAction* AttackAction;
-
-	void Attack(const FInputActionValue& Value);
-
 public:
 
 	/** Returns CameraBoom subobject **/
@@ -98,5 +100,59 @@ public:
 
 	/** Returns FollowCamera subobject **/
 	FORCEINLINE class UCameraComponent* GetFollowCamera() const { return FollowCamera; }
+
+public:
+	UPROPERTY(VisibleAnywhere)
+	USpringArmComponent* SpringArm;
+
+	UPROPERTY(VisibleAnywhere)
+	UCameraComponent* Camera;
+
+	/*攻击* /
+	/***********************************************/
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
+	UInputAction* AttackAction;
+
+	void Attack(const FInputActionValue& Value);
+
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
+	UInputAction* AimAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
+	UInputAction* FireAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	UAnimMontage* FireMontage;
+
+	bool bIsAiming = false;
+
+	void StartAim(const FInputActionValue& Value);
+
+	void StopAim(const FInputActionValue& Value);
+
+	void Fire(const FInputActionValue& Value);
+
+	void RotateToMouse(float DeltaTime);
+
+	bool GetAimHit(FHitResult& OutHit);
+
+	void HandleHit(const FHitResult& Hit);
+
+	// 枪口特效
+	UPROPERTY(EditAnywhere, Category = "FX")
+	UNiagaraSystem* MuzzleFlashNiagara;
+
+	UPROPERTY(EditAnywhere, Category = "FX")
+	UNiagaraSystem* HitEffectNiagara; 
+
+	//UPROPERTY(EditAnywhere, Category = "Weapon")
+	//TSubclassOf<AEBullet> BulletClass;
+
+	UPROPERTY(EditAnywhere, Category = "Weapon")
+	USkeletalMeshComponent* GunMesh;
+
+	UPROPERTY(EditAnywhere, Category = "Weapon")
+	FName MuzzleSocketName;
 };
 
