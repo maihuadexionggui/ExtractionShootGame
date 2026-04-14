@@ -17,7 +17,7 @@ AChestActor::AChestActor()
     ChestMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("ChestMesh"));
     RootComponent = ChestMesh;
 
-    // 触发器
+    //触发器
     TriggerSphere = CreateDefaultSubobject<USphereComponent>(TEXT("TriggerSphere"));
     TriggerSphere->SetupAttachment(RootComponent);
     TriggerSphere->SetSphereRadius(200.f);
@@ -27,12 +27,12 @@ AChestActor::AChestActor()
     BlockCollision->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     BlockCollision->SetCollisionResponseToAllChannels(ECR_Block);
 
-    // 碰撞设置
+    //碰撞
     TriggerSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     TriggerSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
     TriggerSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 
-    // 初始状态
+    //初始状态
     bPlayerInRange = false;
     bIsOpening = false;
     bOpened = false;
@@ -111,26 +111,17 @@ void AChestActor::FinishOpen()
     bIsOpening = false;
     bOpened = true;
 
-    // ===== 播放动画 =====
+    // 播放动画
     ChestMesh->PlayAnimation(OpenAnimation, false);
 
     // 延迟后停住
     FTimerHandle Timer;
     GetWorld()->GetTimerManager().SetTimer(Timer, [this]()
         {
-            ChestMesh->SetPlayRate(0.f); // 停住
-        }, 0.95f, false); // 时间≈动画长度
+            ChestMesh->SetPlayRate(0.f);
+        }, 0.95f, false);
 
-    // ===== 随机金币 =====
-
-    // 如果你有 CoinSubsystem（推荐）
-    /*
-    if (UCoinSubsystem* CoinSys = UCoinSubsystem::Get(this))
-    {
-        CoinSys->AddCoin(Reward);
-    }
-    */
-
+    // 随机金币
     int32 Reward = FMath::RandRange(10, 50);
 
     FVector SpawnLocation = GetActorLocation();

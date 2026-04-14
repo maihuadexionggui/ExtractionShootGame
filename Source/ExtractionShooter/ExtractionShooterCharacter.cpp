@@ -19,7 +19,7 @@
 #include "NiagaraFunctionLibrary.h" 
 #include "NiagaraSystem.h"
 #include "NiagaraComponent.h"
-#include "EBullet.h"
+#include "FakeBullet.h"
 #include "Components/SkeletalMeshComponent.h" 
 
 AExtractionShooterCharacter::AExtractionShooterCharacter()
@@ -62,7 +62,7 @@ AExtractionShooterCharacter::AExtractionShooterCharacter()
 	FollowCamera->bUsePawnControlRotation = false;
 
 
-	// Character Movement（关键修改）
+	// Character Movement
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 
 	
@@ -270,7 +270,7 @@ void AExtractionShooterCharacter::Fire(const FInputActionValue& Value)
 
 	FVector MuzzleLoc = GunMesh->GetSocketLocation(MuzzleSocketName);
 
-	//目标点（来自摄像机）
+	//目标点
 	FVector AimPoint = AimHit.Location;
 
 	//从枪口打过去
@@ -286,7 +286,7 @@ void AExtractionShooterCharacter::Fire(const FInputActionValue& Value)
 		Hit,
 		MuzzleLoc,
 		TraceEnd,
-		ECC_Visibility,
+		ECC_Pawn,
 		Params
 	);
 
@@ -306,8 +306,14 @@ void AExtractionShooterCharacter::Fire(const FInputActionValue& Value)
 		);
 	}
 
+	GetWorld()->SpawnActor<AFakeBullet>(
+		BulletClass,
+		MuzzleLoc,
+		FRotator::ZeroRotator
+	)->Init(MuzzleLoc, EndPoint);
+
 	//击中特效
-	if (bHit)
+	if (bHit && Hit.GetActor())
 	{
 		if (HitEffectNiagara)
 		{
@@ -323,7 +329,6 @@ void AExtractionShooterCharacter::Fire(const FInputActionValue& Value)
 		HandleHit(Hit);
 	}
 
-	// Debug
 	DrawDebugLine(GetWorld(), MuzzleLoc, EndPoint, FColor::Orange, false, 1.0f, 0, 1.5f);
 }
 
@@ -348,7 +353,7 @@ void AExtractionShooterCharacter::RotateToMouse(float DeltaTime)
 
 		FRotator TargetRot = Direction.Rotation();
 
-		// 平滑旋转
+		//平滑旋转
 		FRotator NewRot = FMath::RInterpTo(GetActorRotation(), TargetRot, DeltaTime, 15.f);
 		SetActorRotation(NewRot);
 	}

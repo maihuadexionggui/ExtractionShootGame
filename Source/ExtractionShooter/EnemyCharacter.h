@@ -26,15 +26,13 @@ public:
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
-    // 当前血量
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
     int32 HP = 100;
 
-    // 最大血量（可选）
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
     int32 MaxHP = 100;
 
-    // 是否死亡（防止重复触发）
+    // 是否死亡
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats")
     bool bIsDead = false;
 
@@ -42,6 +40,5 @@ public:
     UFUNCTION()
     void TakeDamage(int32 DamageAmount);
 
-    // 死亡处理
     void Die();
 };

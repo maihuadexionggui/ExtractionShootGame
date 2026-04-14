@@ -1,23 +1,15 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "FakeBullet.h"
 #include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
 #include "Components/SceneComponent.h"
 
-// Sets default values
 AFakeBullet::AFakeBullet()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
 
-}
-
-// Called every frame
-void AFakeBullet::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-
+	//创建 Root
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
 }
 
 void AFakeBullet::Init(FVector Start, FVector End)
@@ -29,34 +21,42 @@ void AFakeBullet::Init(FVector Start, FVector End)
 
 	Direction = (End - Start).GetSafeNormal();
 
-	float Distance = FVector::Distance(Start, End);
-	LifeTime = Distance / Speed;
+	MaxDistance = FVector::Distance(Start, End);
+	TravelledDistance = 0.f;
 }
 
 void AFakeBullet::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 生成轨迹特效
+	//生成拖尾
 	if (TrailFX)
 	{
-		UNiagaraComponent* Trail = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		TrailComp = UNiagaraFunctionLibrary::SpawnSystemAttached(
 			TrailFX,
-			GetRootComponent(),
+			RootComponent,
 			NAME_None,
 			FVector::ZeroVector,
 			FRotator::ZeroRotator,
 			EAttachLocation::SnapToTarget,
 			true
 		);
-
-		if (Trail)
-		{
-			Trail->SetVariableVec3(TEXT("User.Start"), StartPoint);
-			Trail->SetVariableVec3(TEXT("User.End"), EndPoint);
-		}
 	}
+}
 
-	// 定时销毁
-	SetLifeSpan(LifeTime);
+void AFakeBullet::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	// 移动
+	FVector Move = Direction * Speed * DeltaTime;
+	AddActorWorldOffset(Move);
+
+	TravelledDistance += Move.Size();
+
+	// 到达终点销毁
+	if (TravelledDistance >= MaxDistance)
+	{
+		Destroy();
+	}
 }

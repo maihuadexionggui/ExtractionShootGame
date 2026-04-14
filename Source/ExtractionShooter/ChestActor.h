@@ -26,7 +26,6 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
-    // ===== 组件 =====
     UPROPERTY(VisibleAnywhere)
     USkeletalMeshComponent* ChestMesh;
 
@@ -39,18 +38,16 @@ protected:
     UPROPERTY(EditAnywhere)
     TSubclassOf<ACoinPickup> CoinClass;
 
-    // ===== 动画 =====
     UPROPERTY(EditAnywhere, Category = "Chest")
     UAnimationAsset* OpenAnimation;
 
-    // ===== 状态 =====
     bool bPlayerInRange;
     bool bIsOpening;
     bool bOpened;
 
     FTimerHandle OpenTimerHandle;
 
-    // ===== 触发函数 =====
+    // 触发函数
     UFUNCTION()
     void OnBeginOverlap(UPrimitiveComponent* OverlappedComp,
         AActor* OtherActor,
@@ -65,7 +62,7 @@ protected:
         UPrimitiveComponent* OtherComp,
         int32 OtherBodyIndex);
 
-    // ===== 开箱逻辑 =====
+
     void StartOpen();
     void CancelOpen();
     void FinishOpen();

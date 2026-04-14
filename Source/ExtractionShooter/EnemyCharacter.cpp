@@ -2,6 +2,8 @@
 
 
 #include "EnemyCharacter.h"
+#include "CoinGameMode.h"
+#include "Kismet/GameplayStatics.h"
 
 // Sets default values
 AEnemyCharacter::AEnemyCharacter()
@@ -56,7 +58,14 @@ void AEnemyCharacter::Die()
 
     UE_LOG(LogTemp, Warning, TEXT("Enemy Dead"));
 
-    // 播放死亡动画 / 掉金币 / 特效
+    //ACoinGameMode* GM = Cast<ACoinGameMode>(UGameplayStatics::GetGameMode(this));
+
+    //if (GM)
+    //{
+    //    GM->AddCoin(20);
+    //}
+
+    //UE_LOG(LogTemp, Warning, TEXT("Enemy Reward: %d Coins"), 20);
 
     Destroy();
 }

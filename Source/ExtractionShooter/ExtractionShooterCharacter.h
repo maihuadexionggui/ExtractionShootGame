@@ -10,6 +10,7 @@
 #include "NiagaraFunctionLibrary.h"   // 核心：Niagara C++ 函数库
 #include "NiagaraSystem.h"           // Niagara 系统资产
 #include "Components/SkeletalMeshComponent.h" 
+#include "FakeBullet.h"
 #include "ExtractionShooterCharacter.generated.h"
 
 class USpringArmComponent;
@@ -146,8 +147,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "FX")
 	UNiagaraSystem* HitEffectNiagara; 
 
-	//UPROPERTY(EditAnywhere, Category = "Weapon")
-	//TSubclassOf<AEBullet> BulletClass;
+	UPROPERTY(EditAnywhere, Category = "Weapon")
+	TSubclassOf<AFakeBullet> BulletClass;
 
 	UPROPERTY(EditAnywhere, Category = "Weapon")
 	USkeletalMeshComponent* GunMesh;
